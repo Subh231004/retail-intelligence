@@ -34,9 +34,9 @@ test("quotation template: tenant-specific template wins", async () => {
 test("quotation template: missing template throws even for default tenant (no env fallback)", async () => {
   const m = mockQuotationSuite();
   m.setConfig({ quotationTemplate: null });
-  m.setTenant({ slug: "mahabir" });
+  m.setTenant({ slug: "acme" });
   await assert.rejects(
-    () => resolveQuotationTemplateName("default-tenant-mahabir"),
+    () => resolveQuotationTemplateName("default-tenant-acme"),
     /Quotation template not configured/
   );
 });

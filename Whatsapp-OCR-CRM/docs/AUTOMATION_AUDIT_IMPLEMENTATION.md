@@ -1,7 +1,11 @@
 # Automation Audit — Implementation Spec
 
-> Mahabir Electricals CRM · Node + BullMQ + MSG91  
+> Retail OS - Multi-Tenant CRM · Node + BullMQ + MSG91  
 > Status: **Implemented** per this document
+>
+> Template names and bodies below are **per-tenant**: they are seeded as defaults and each
+> business can override them in Settings → WhatsApp. `<business name>` is a placeholder for
+> the tenant's own company name — nothing is hardcoded.
 
 ---
 
@@ -87,10 +91,10 @@ Register these templates in MSG91 WhatsApp dashboard (namespace per your account
 
 | Template name | Category | Body variables | Sample body |
 |---------------|----------|----------------|-------------|
-| `mahabir_inactivity_followup` | Utility | `{{1}}` name | Hi {{1}}, we sent your quotation a few days ago. Reply if you'd like to proceed or need changes. — Mahabir Electricals |
-| `mahabir_price_drop` | Marketing | `{{1}}` name, `{{2}}` product, `{{3}}` old rate, `{{4}}` new rate | Hi {{1}}, good news! {{2}} price dropped from ₹{{3}} to ₹{{4}}. Order now — Mahabir Electricals |
-| `mahabir_repeat_engagement` | Marketing | `{{1}}` name | Hi {{1}}, we miss you at Mahabir Electricals! Need wires, switches, or fittings? Reply with your list for a quick quote. |
-| `mahabir_enquiry_reminder` | Utility | `{{1}}` name, `{{2}}` quote ref | Hi {{1}}, following up on quote {{2}}. Let us know if you'd like to confirm or revise. — Mahabir Electricals |
+| `inquiry_followup` | Utility | `{{1}}` name | Hi {{1}}, we sent your quotation a few days ago. Reply if you'd like to proceed or need changes. — <business name> |
+| `price_drop` | Marketing | `{{1}}` name, `{{2}}` product, `{{3}}` old rate, `{{4}}` new rate | Hi {{1}}, good news! {{2}} price dropped from ₹{{3}} to ₹{{4}}. Order now — <business name> |
+| `repeat_engagement` | Marketing | `{{1}}` name | Hi {{1}}, we miss you at <business name>! Need wires, switches, or fittings? Reply with your list for a quick quote. |
+| `enquiry_reminder` | Utility | `{{1}}` name, `{{2}}` quote ref | Hi {{1}}, following up on quote {{2}}. Let us know if you'd like to confirm or revise. — <business name> |
 
 **Env:** `MSG91_AUTH_KEY`, `MSG91_INTEGRATED_NUMBER` (existing `.env`)
 

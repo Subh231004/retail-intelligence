@@ -34,7 +34,7 @@ from routes.automation_routes import router as automation_router  # noqa: E402
 from routes.user_routes import router as user_router  # noqa: E402
 from routes.file_routes import router as file_router  # noqa: E402
 
-app = FastAPI(title="Mahabir Electricals CRM")
+app = FastAPI(title="Retail OS CRM")
 
 # CORS
 app.add_middleware(

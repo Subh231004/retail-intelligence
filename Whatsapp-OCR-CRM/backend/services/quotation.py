@@ -24,7 +24,7 @@ from PIL import Image, ImageDraw, ImageFont
 WIDTH = 1600
 PADDING = 96
 
-BRAND = "#7F1D1D"        # Mahabir maroon
+BRAND = "#7F1D1D"        # default maroon
 BRAND_DARK = "#991B1B"   # darker maroon
 INK = "#1B1B1B"
 MUTED = "#444444"

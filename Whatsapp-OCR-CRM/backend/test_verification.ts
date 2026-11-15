@@ -23,7 +23,7 @@ async function main() {
         triggerType: "inquiry_followup",
         triggerParams: { days: 1 },
         actionType: "send_template",
-        actionParams: { templateName: "mahabir_inquiry_followup" },
+        actionParams: { templateName: "inquiry_followup" },
         isActive: true,
       },
     });

@@ -115,7 +115,7 @@ test("kiosk-auth: invalid token fails", async () => {
   assert.strictEqual(statusCode, 401);
 });
 
-test("kiosk chat: tenant isolation — mahabir cannot see test inventory", async () => {
+test("kiosk chat: tenant isolation - one tenant cannot see another tenant's inventory", async () => {
   const m = mockKioskSuite();
   m.setInventory([
     { id: "inv-1", tenantId: "tenant-1", name: "A4 Copier Paper", unit: "Ream", currentRate: 280, aliases: [], totalIn: 100, reserved: 0, useStock: true, publiclyAvailable: true },

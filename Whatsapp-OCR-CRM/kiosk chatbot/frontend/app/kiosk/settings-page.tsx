@@ -700,7 +700,7 @@ function SettingsPageInner() {
               <p className="text-xs text-ink-muted mt-1">How your brand colors and document styles will appear in quotations.</p>
             </div>
             <div className="rounded-md border border-line overflow-hidden bg-white text-ink">
-              {/* Header — tenant-isolated: uses your companyName/address/phone/gstin, not Mahabir's */}
+              {/* Header - tenant-isolated: uses the tenant's companyName/address/phone/gstin, never a hardcoded brand */}
               <div
                 className="px-4 py-3 text-center"
                 style={{

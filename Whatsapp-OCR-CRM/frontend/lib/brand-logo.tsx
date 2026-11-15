@@ -23,7 +23,7 @@ export function BrandLogo({
   logoUrl,
 }: BrandLogoProps) {
   const s = SIZES[size];
-  // Business name comes from tenant's CompanySetting / Tenant.name; no Mahabir fallback.
+  // Business name comes from tenant's CompanySetting / Tenant.name; no hardcoded fallback.
   const displayName = (companyName?.trim() || "").trim();
 
   return (

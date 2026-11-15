@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Mahabir CRM — Automation Data Flows</title>
+  <title>Retail OS CRM — Automation Data Flows</title>
   <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
   <style>
     :root {
@@ -88,7 +88,7 @@
 </head>
 <body>
   <header>
-    <h1>Mahabir CRM — Automation Data Flows</h1>
+    <h1>Retail OS CRM — Automation Data Flows</h1>
     <p>
       How the four WhatsApp automations are triggered, filtered, queued, and delivered.
       Generated from the production backend automation services.
@@ -131,7 +131,7 @@ flowchart LR
         <div><strong>Trigger type</strong>inquiry_followup</div>
         <div><strong>When</strong>Immediately after quotation is sent</div>
         <div><strong>Delay</strong>N days (default 3)</div>
-        <div><strong>Template</strong>mahabir_inquiry_followup</div>
+        <div><strong>Template</strong>inquiry_followup</div>
         <div><strong>Variables</strong>{{1}} name, {{2}} quote number</div>
       </div>
       <p>
@@ -166,7 +166,7 @@ sequenceDiagram
   else customer sent INBOUND after sentAt
     Worker->>DB: Mark skipped customer_replied
   else eligible
-    Worker->>WA: mahabir_inquiry_followup
+    Worker->>WA: inquiry_followup
     Worker->>DB: ScheduledJob COMPLETED + inbox message
   end
         </pre>
@@ -188,7 +188,7 @@ sequenceDiagram
         <div><strong>When</strong>Inventory rate is lowered</div>
         <div><strong>Threshold</strong>Optional % drop (default 0 = any drop)</div>
         <div><strong>Window</strong>Latest enquiry within maxInquiryAgeDays (default 30)</div>
-        <div><strong>Template</strong>mahabir_price_drop</div>
+        <div><strong>Template</strong>price_drop</div>
         <div><strong>Variables</strong>name, product, old rate, new rate</div>
       </div>
       <p>
@@ -213,7 +213,7 @@ flowchart TD
   H -->|No| I{Latest enquiry within maxInquiryAgeDays?}
   I -->|No| Skip
   I -->|Yes| J[enqueueAutomationJob price_drop_alert]
-  J --> K[Worker sends mahabir_price_drop]
+  J --> K[Worker sends price_drop]
   K --> L[Inbox OUTBOUND + ScheduledJob COMPLETED]
         </pre>
       </div>
@@ -235,7 +235,7 @@ flowchart TD
         <div><strong>When</strong>Daily cron (default 09:00 IST)</div>
         <div><strong>Inactive period</strong>inactiveDays (default 30)</div>
         <div><strong>Stages</strong>Lead, Contacted, Proposal, Negotiation</div>
-        <div><strong>Template</strong>mahabir_repeat_engagement</div>
+        <div><strong>Template</strong>repeat_engagement</div>
         <div><strong>Variables</strong>{{1}} customer name</div>
       </div>
       <p>
@@ -269,7 +269,7 @@ sequenceDiagram
   end
   Svc->>DB: recordCronTick summary
   Q->>Worker: Process job
-  Worker->>WA: mahabir_repeat_engagement
+  Worker->>WA: repeat_engagement
   Worker->>DB: COMPLETED + inbox message
         </pre>
       </div>
@@ -290,7 +290,7 @@ sequenceDiagram
         <div><strong>When</strong>Daily cron (default 09:00 IST)</div>
         <div><strong>Age</strong>daysSinceSent (default 7)</div>
         <div><strong>Stages</strong>Any except Closed</div>
-        <div><strong>Template</strong>mahabir_enquiry_reminder</div>
+        <div><strong>Template</strong>enquiry_reminder</div>
         <div><strong>Variables</strong>{{1}} name, {{2}} quote ref</div>
       </div>
       <p>
@@ -313,7 +313,7 @@ flowchart TD
   Dedupe -->|Yes| Skip
   Dedupe -->|No| Enq[enqueue enquiry_reminder]
   Enq --> Worker[Worker checks rule active and stage]
-  Worker --> Send[send mahabir_enquiry_reminder]
+  Worker --> Send[send enquiry_reminder]
   Send --> Done[Inbox + ScheduledJob COMPLETED]
         </pre>
       </div>
@@ -344,25 +344,25 @@ flowchart TD
             <td>Inquiry Follow-up</td>
             <td>Event + delayed queue</td>
             <td>Quotation send</td>
-            <td><code>mahabir_inquiry_followup</code></td>
+            <td><code>inquiry_followup</code></td>
           </tr>
           <tr>
             <td>Price Drop Alert</td>
             <td>Event (immediate)</td>
             <td>Inventory rate decrease</td>
-            <td><code>mahabir_price_drop</code></td>
+            <td><code>price_drop</code></td>
           </tr>
           <tr>
             <td>Repeat Engagement</td>
             <td>Daily cron</td>
             <td>Inactive open-pipeline customers</td>
-            <td><code>mahabir_repeat_engagement</code></td>
+            <td><code>repeat_engagement</code></td>
           </tr>
           <tr>
             <td>Last Inquiry Reminder</td>
             <td>Daily cron</td>
             <td>Old unanswered sent quotations</td>
-            <td><code>mahabir_enquiry_reminder</code></td>
+            <td><code>enquiry_reminder</code></td>
           </tr>
         </tbody>
       </table>
@@ -381,7 +381,7 @@ flowchart TD
   </main>
 
   <footer>
-    Mahabir Electricals CRM · Automation data flows · Open this file in any browser · Print / Save as PDF via Ctrl+P
+    Retail OS CRM · Automation data flows · Open this file in any browser · Print / Save as PDF via Ctrl+P
   </footer>
 
   <script>

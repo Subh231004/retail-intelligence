@@ -34,12 +34,12 @@ function settings(overrides = {}) {
   };
 }
 
-test("branding: default tenant (mahabir) falls back to env branding values", () => {
-  const out = serializeSettings(settings(), null, { name: "Mahabir Electricals", slug: "mahabir" });
+test("branding: env values fill in a tenant's missing company details", () => {
+  const out = serializeSettings(settings(), null, { name: "Acme Electricals", slug: "acme" });
   assert.strictEqual(out.companyAddress, "Env Address, India");
   assert.strictEqual(out.companyPhone, "+91ENV0000000");
   assert.strictEqual(out.companyGstin, "ENVGST123");
-  assert.strictEqual(out.companyName, "Mahabir Electricals");
+  assert.strictEqual(out.companyName, "Acme Electricals");
 });
 
 test("branding: non-default tenant does NOT leak env branding values", () => {
@@ -54,7 +54,7 @@ test("branding: tenant-specific values override env fallback", () => {
   const out = serializeSettings(
     settings({ companyAddress: "Tenant Address", companyPhone: "+919999999999", companyGstin: "TENANTGST" }),
     null,
-    { name: "Mahabir Electricals", slug: "mahabir" }
+    { name: "Acme Electricals", slug: "acme" }
   );
   assert.strictEqual(out.companyAddress, "Tenant Address");
   assert.strictEqual(out.companyPhone, "+919999999999");
@@ -63,8 +63,8 @@ test("branding: tenant-specific values override env fallback", () => {
 
 test("branding: whitespace-only values are treated as empty (fallback applies)", () => {
   const out = serializeSettings(settings({ companyAddress: "   " }), null, {
-    name: "Mahabir Electricals",
-    slug: "mahabir",
+    name: "Acme Electricals",
+    slug: "acme",
   });
   assert.strictEqual(out.companyAddress, "Env Address, India");
 });

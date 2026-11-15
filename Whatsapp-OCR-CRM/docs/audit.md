@@ -653,7 +653,7 @@ sequenceDiagram
   Staff->>API: send (optional newCustomer / customerId / GST)
   API->>DB: Update bill-to / customer / conversation if needed
   API->>PDF: Regenerate PDF
-  API->>WA: sendTemplateMessage<br/>mahabir_quotation_pdf_delivery<br/>+ documentHeader
+  API->>WA: sendTemplateMessage<br/>quotation_pdf_delivery<br/>+ documentHeader
   WA->>M: Template with PDF URL
   API->>DB: quotation.sentAt, enquiry SENT
   API->>DB: Schedule automation follow-ups<br/>inquiry_followup / inactivity_followup
@@ -1179,6 +1179,10 @@ flowchart TB
 
 ## 24. Automation rules (screen catalog)
 
+> **Multi-tenant note:** names and bodies below are the seeded defaults. Every template is
+> configured per tenant (Settings → WhatsApp), and `<business name>` is replaced by the
+> tenant's own company name at send time. No tenant or brand is hardcoded.
+
 ### 24.1 Inquiry Follow-up
 
 | Field | Value |
@@ -1190,14 +1194,14 @@ flowchart TB
 | **Schedule** | BullMQ **delayed** job: `days` after send (default **3**) |
 | **Guards (schedule)** | Rule active; customer not Lost/DND; enquiry `SENT` + `quotation.sentAt` |
 | **Guards (execute)** | Rule still active; quotation still SENT; **no INBOUND** since `sentAt`; not Lost/DND |
-| **Template** | `mahabir_inquiry_followup` |
+| **Template** | `inquiry_followup` |
 | **Variables** | `{{1}}` = `customer.name \|\| "Customer"` · `{{2}}` = quotation number |
 
 **Template body (slots):**
 
 ```
 Hi {{1}},
-We sent your quotation {{2}} a few days ago from Mahabir Electricals.
+We sent your quotation {{2}} a few days ago from <business name>.
 ...
 ```
 
@@ -1219,7 +1223,7 @@ sequenceDiagram
   alt replied / not SENT / Lost / DND
     W-->>W: skip + finishExecution
   else eligible
-    W->>WA: mahabir_inquiry_followup {{1}} {{2}}
+    W->>WA: inquiry_followup {{1}} {{2}}
   end
 ```
 
@@ -1235,7 +1239,7 @@ sequenceDiagram
 | **Entry** | `inventory.controller` after rate update → `triggerPriceDrop(id, oldRate, newRate)` |
 | **Schedule** | Immediate BullMQ (no delay) |
 | **Guards** | `newRate < oldRate`; drop % ≥ `threshold` (default **0** = any); customer not Closed/Lost/DND; latest enquiry `createdAt` within `maxInquiryAgeDays` (default **30**); customer must have enquired about that `inventoryId` |
-| **Template** | `mahabir_price_drop` |
+| **Template** | `price_drop` |
 | **Variables** | `{{1}}` name · `{{2}}` product name · `{{3}}` oldRate.toFixed(2) · `{{4}}` newRate.toFixed(2) |
 
 **Template body (slots):**
@@ -1253,7 +1257,7 @@ flowchart LR
   CMP -->|yes| FIND[Customers who enquired<br/>this inventoryId]
   FIND --> G{Closed / Lost / DND<br/>or enquiry too old<br/>or drop% < threshold?}
   G -->|skip| S[skipped++]
-  G -->|ok| SEND["mahabir_price_drop<br/>[name, product, old, new]"]
+  G -->|ok| SEND["price_drop<br/>[name, product, old, new]"]
 ```
 
 ---
@@ -1267,14 +1271,14 @@ flowchart LR
 | **Trigger** | **Daily cron** at `scheduleTime` (default `"09:00"` IST) · also `POST /api/automation/run-now` |
 | **Function** | `triggerRepeatEngagement` |
 | **Guards** | `stage ∈ stages` (default open pipeline); not DND/Lost; **latest enquiry older than `inactiveDays`** (default **30**); dedup via recent execution within `inactiveDays` |
-| **Template** | `mahabir_repeat_engagement` |
+| **Template** | `repeat_engagement` |
 | **Variables** | `{{1}}` = `customer.name \|\| "Customer"` only |
 
 **Template body (slots):**
 
 ```
 Hi {{1}},
-This is Mahabir Electricals. We have not heard from you in a while.
+This is <business name>. We have not heard from you in a while.
 ...
 ```
 
@@ -1285,7 +1289,7 @@ flowchart TD
   AGE -->|no| SKIP1[Skip — still active]
   AGE -->|yes| DEDUP{Recent execution<br/>within inactiveDays?}
   DEDUP -->|yes| SKIP2[Skip — already nudged]
-  DEDUP -->|no| SEND["mahabir_repeat_engagement<br/>{{1}}=name"]
+  DEDUP -->|no| SEND["repeat_engagement<br/>{{1}}=name"]
 ```
 
 ---
@@ -1299,14 +1303,14 @@ flowchart TD
 | **Trigger** | **Daily cron** at `scheduleTime` (default `"09:00"` IST) |
 | **Function** | `triggerEnquiryReminder` |
 | **Guards** | stage **not** Closed or Lost; not DND; last enquiry with `status: SENT` + `sentAt`; `sentAt` ≤ now − `daysSinceSent` (default **7**); **no inbound reply since `sentAt`**; dedup via recent execution |
-| **Template** | `mahabir_enquiry_reminder` |
+| **Template** | `enquiry_reminder` |
 | **Variables** | `{{1}}` name · `{{2}}` = `quotation.number \|\| enquiry.id.slice(0,8).toUpperCase()` |
 
 **Template body (slots):**
 
 ```
 Hi {{1}},
-This is a reminder from Mahabir Electricals about your quotation {{2}}.
+This is a reminder from <business name> about your quotation {{2}}.
 ...
 ```
 
@@ -1318,7 +1322,7 @@ flowchart TD
   OLD -->|no| SKIP
   OLD -->|yes| REPLY{Inbound since sentAt?}
   REPLY -->|yes| SKIP
-  REPLY -->|no| SEND["mahabir_enquiry_reminder<br/>[name, quoteRef]"]
+  REPLY -->|no| SEND["enquiry_reminder<br/>[name, quoteRef]"]
 ```
 
 **How this differs from Inquiry Follow-up**
@@ -1349,7 +1353,7 @@ flowchart TD
 
 ```
 Hi {{1}},
-Thank you for your order with Mahabir Electricals.
+Thank you for your order with <business name>.
 ... leave us a Google review (button in message)
 ```
 
@@ -1375,10 +1379,10 @@ sequenceDiagram
 
 | # | Rule | Template | `{{1}}` | `{{2}}` | `{{3}}` | `{{4}}` |
 |---|------|----------|---------|---------|---------|---------|
-| 1 | Inquiry Follow-up | `mahabir_inquiry_followup` | customer name | quote number | — | — |
-| 2 | Price Drop Alert | `mahabir_price_drop` | customer name | product name | old rate | new rate |
-| 3 | Repeat Engagement | `mahabir_repeat_engagement` | customer name | — | — | — |
-| 4 | Last Inquiry Reminder | `mahabir_enquiry_reminder` | customer name | quote ref | — | — |
+| 1 | Inquiry Follow-up | `inquiry_followup` | customer name | quote number | — | — |
+| 2 | Price Drop Alert | `price_drop` | customer name | product name | old rate | new rate |
+| 3 | Repeat Engagement | `repeat_engagement` | customer name | — | — | — |
+| 4 | Last Inquiry Reminder | `enquiry_reminder` | customer name | quote ref | — | — |
 | 5 | Google Review Request | `google_review` | customer name | — | — | — |
 
 ### Default trigger params (editable on screen)
@@ -1438,8 +1442,8 @@ These appear in template docs / product flows but **are not** cards on `/automat
 
 | Template | Used by | Variables |
 |----------|---------|-----------|
-| `mahabir_quotation_pdf_delivery` | `POST /quotations/:id/send` | `{{1}}` quote number (+ PDF document header) |
-| `mahabir_gallery_catalog` / `image_gallery` | Manual gallery send | `{{1}}` name · `{{2}}` gallery name |
+| `quotation_pdf_delivery` | `POST /quotations/:id/send` | `{{1}}` quote number (+ PDF document header) |
+| `gallery_catalog` / `image_gallery` | Manual gallery send | `{{1}}` name · `{{2}}` gallery name |
 
 ---
 
@@ -1473,7 +1477,7 @@ These appear in template docs / product flows but **are not** cards on `/automat
 | `RAZORPAY_WEBHOOK_SECRET` | Razorpay webhook HMAC secret (`POST /api/webhooks/razorpay`) | — |
 | `BILLING_SALES_EMAIL` | Default “contact sales” email for lifetime plans | — |
 | `BILLING_SALES_PHONE` | Default sales phone | — |
-| `MSG91_AUTH_KEY` | Bootstrap MSG91 auth key for default tenant (`mahabir`) | — |
+| `MSG91_AUTH_KEY` | Bootstrap MSG91 auth key for fallback tenant (bootstrap only) | — |
 | `MSG91_WEBHOOK_SECRET` | Bootstrap webhook HMAC secret for default tenant | — |
 | `MSG91_INTEGRATED_NUMBER` | Default tenant WhatsApp integrated number (webhook routing fallback) | — |
 | `MSG91_WHATSAPP_NAMESPACE` | Default tenant template namespace | — |
@@ -1483,7 +1487,7 @@ These appear in template docs / product flows but **are not** cards on `/automat
 **Notes**
 
 - Per-tenant MSG91 credentials are stored in `TenantWhatsAppConfig` (managed via `/api/super-admin/tenants/:id/whatsapp`).
-- `MSG91_*` env vars seed the default Mahabir tenant and remain a fallback for local dev.
+- `MSG91_*` env vars act as a bootstrap fallback for tenants that have not configured their own WhatsApp credentials.
 - Super admin (`SUPER_ADMIN` role, `tenantId = null`) uses `/super-admin` UI and `/api/super-admin/*` only.
 - Tenant `ADMIN` / `STAFF` users are scoped by `tenantId` on all CRM APIs.
 

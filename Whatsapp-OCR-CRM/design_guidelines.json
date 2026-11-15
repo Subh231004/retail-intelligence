@@ -1,7 +1,7 @@
 {
   "theme": "Light",
   "archetype": "Industrial & Professional blended with Swiss Utility",
-  "emotional_tone": "Confident, business-grade, reliable — Mahabir Electricals maroon and white identity.",
+  "emotional_tone": "Confident, business-grade, reliable — deep maroon and white default identity, overridable per tenant.",
   "color_palette": {
     "background": "#FFFBFB",
     "surface": "#FFFFFF",
@@ -93,7 +93,7 @@
     "data_testid_rules": "All interactive elements (buttons, inputs, links, table rows) MUST have role-based data-testid attributes (e.g., data-testid='login-submit-button', data-testid='ocr-sidebar-toggle')."
   },
   "instructions_to_main_agent": [
-    "Strictly follow the Mahabir Electricals maroon (#7F1D1D) and white color palette.",
+    "Default to the deep maroon (#7F1D1D) and white palette; tenant branding (colours, logo, name) overrides it at runtime.",
     "Use Outfit for all headings and IBM Plex Sans for body text.",
     "When building tables, use pure Tailwind/HTML logic combined with Shadcn table components. Avoid standard borders, favor clean bottom-borders for rows.",
     "For the Inbox, ensure the chat interface feels native and distinct from WhatsApp. Use the specified bubble colors and soft rounded corners.",

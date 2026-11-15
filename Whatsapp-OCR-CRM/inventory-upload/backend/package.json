@@ -1,7 +1,7 @@
 ﻿{
   "name": "whatsapp-crm-backend",
   "version": "1.0.0",
-  "description": "Mahabir Electricals CRM Express Backend",
+  "description": "Retail OS - multi-tenant WhatsApp OCR CRM backend",
   "main": "dist/server.js",
   "scripts": {
     "dev": "nodemon src/server.ts",

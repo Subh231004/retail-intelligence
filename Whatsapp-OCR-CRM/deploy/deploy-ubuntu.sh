@@ -31,8 +31,8 @@ ENV_FILE="$APP_ROOT/.env"
 BACKEND_ENV_FILE="$APP_ROOT/backend/.env"
 LOG_DIR="$APP_ROOT/logs"
 ECOSYSTEM="$APP_ROOT/deploy/ecosystem.config.cjs"
-NGINX_SITE="/etc/nginx/sites-available/mahabir-crm"
-APACHE_SITE="/etc/apache2/sites-available/mahabir-crm.conf"
+NGINX_SITE="/etc/nginx/sites-available/retailos-crm"
+APACHE_SITE="/etc/apache2/sites-available/retailos-crm.conf"
 
 DB_NAME="${DB_NAME:-whatsapp_crm}"
 DB_USER="${DB_USER:-whatsapp_crm}"
@@ -197,16 +197,16 @@ setup_pm2() {
   local pm2_cmd="$APP_ROOT/deploy/pm2.sh"
   chmod +x "$pm2_cmd" "$APP_ROOT/deploy/diagnose.sh" 2>/dev/null || true
 
-  if "$pm2_cmd" describe mahabir-crm-backend &>/dev/null; then
-    "$pm2_cmd" restart mahabir-crm-backend --update-env
+  if "$pm2_cmd" describe app-crm-backend &>/dev/null; then
+    "$pm2_cmd" restart app-crm-backend --update-env
   else
-    "$pm2_cmd" start "$ECOSYSTEM" --only mahabir-crm-backend
+    "$pm2_cmd" start "$ECOSYSTEM" --only app-crm-backend
   fi
 
-  "$pm2_cmd" stop mahabir-crm-frontend 2>/dev/null || true
-  "$pm2_cmd" delete mahabir-crm-frontend 2>/dev/null || true
+  "$pm2_cmd" stop app-crm-frontend 2>/dev/null || true
+  "$pm2_cmd" delete app-crm-frontend 2>/dev/null || true
   free_port "$FRONTEND_PORT"
-  "$pm2_cmd" start "$ECOSYSTEM" --only mahabir-crm-frontend --update-env
+  "$pm2_cmd" start "$ECOSYSTEM" --only app-crm-frontend --update-env
 
   "$pm2_cmd" save
   if [[ "$UPDATE_ONLY" -eq 0 ]]; then
@@ -262,7 +262,7 @@ server {
     }
 }
 EOF
-  ln -sf "$NGINX_SITE" /etc/nginx/sites-enabled/mahabir-crm
+  ln -sf "$NGINX_SITE" /etc/nginx/sites-enabled/retailos-crm
   rm -f /etc/nginx/sites-enabled/default
   nginx -t
   systemctl restart nginx
@@ -297,7 +297,7 @@ write_apache_site() {
     ProxyPassReverse / http://127.0.0.1:${FRONTEND_PORT}/
 </VirtualHost>
 EOF
-  a2ensite mahabir-crm.conf
+  a2ensite retailos-crm.conf
   apache2ctl configtest
   systemctl reload apache2
 }
