@@ -1,0 +1,100 @@
+@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=IBM+Plex+Sans:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 220 40% 96%;
+    --foreground: 24 10% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 24 10% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 24 10% 10%;
+    --primary: 210 84% 66%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 220 40% 94%;
+    --secondary-foreground: 24 10% 10%;
+    --muted: 220 20% 96%;
+    --muted-foreground: 25 6% 35%;
+    --accent: 210 84% 95%;
+    --accent-foreground: 210 84% 35%;
+    --destructive: 0 70% 45%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 30 8% 90%;
+    --input: 30 8% 90%;
+    --ring: 210 84% 66%;
+    --radius: 0.5rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    background-color: #F3F6FB;
+    color: #1C1917;
+    font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    font-family: "Outfit", ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: -0.01em;
+  }
+  .tabular { font-variant-numeric: tabular-nums; }
+}
+
+/* Scrollbar */
+.scroll-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: #d6d3d1; border-radius: 999px; }
+.scroll-thin::-webkit-scrollbar-track { background: transparent; }
+
+/* Fixed product brand — Sky gradient for all tenants (documents use per-tenant CompanySetting) */
+.bg-brand { background: linear-gradient(135deg, #6fb3f2 0%, #3f7fd6 100%) !important; color: white !important; }
+.text-brand { color: #3f7fd6 !important; }
+.border-brand { border-color: #5FA8F0 !important; }
+.hover\:bg-brand-hover:hover { background: linear-gradient(135deg, #5FA8F0 0%, #2f5fa8 100%) !important; color: white !important; }
+.bg-brand-50 { background-color: color-mix(in srgb, #5FA8F0 8%, white) !important; }
+.bg-brand-100 { background-color: color-mix(in srgb, #5FA8F0 15%, white) !important; }
+
+/* Font family presets */
+[data-font="Inter"] body { font-family: "Inter", ui-sans-serif, system-ui, sans-serif !important; }
+[data-font="Roboto"] body { font-family: "Roboto", ui-sans-serif, system-ui, sans-serif !important; }
+[data-font="Poppins"] body { font-family: "Poppins", ui-sans-serif, system-ui, sans-serif !important; }
+
+/* Color presets */
+[data-preset="vibrant"] { --tenant-brand: #DC2626; --tenant-brand-hover: #B91C1C; }
+[data-preset="minimal"] { --tenant-brand: #374151; --tenant-brand-hover: #1F2937; }
+[data-preset="corporate"] { --tenant-brand: #1E3A8A; --tenant-brand-hover: #1E40AF; }
+[data-preset="professional"] { --tenant-brand: var(--tenant-brand, #7F1D1D); }
+
+/* Density presets */
+[data-density="compact"] .p-8 { padding: 1rem !important; }
+[data-density="compact"] .lg\:p-12 { padding: 1rem !important; }
+[data-density="spacious"] .p-8 { padding: 3rem !important; }
+[data-density="spacious"] .lg\:p-12 { padding: 4rem !important; }
+
+/* Sidebar presets */
+[data-sidebar="collapsed"] aside { width: 72px !important; }
+[data-sidebar="mini"] aside { width: 64px !important; }
+[data-sidebar="collapsed"] aside span, [data-sidebar="mini"] aside span { display: none; }
+
+/* Border radius presets */
+[data-radius="none"] { --radius: 0rem; }
+[data-radius="small"] { --radius: 0.25rem; }
+[data-radius="large"] { --radius: 0.75rem; }
+
+/* Visual edit support */
+@layer base {
+  [data-debug-wrapper="true"] {
+    display: contents !important;
+  }
+  [data-debug-wrapper="true"] > * {
+    margin-left: inherit; margin-right: inherit; margin-top: inherit; margin-bottom: inherit;
+    padding-left: inherit; padding-right: inherit; padding-top: inherit; padding-bottom: inherit;
+    column-gap: inherit; row-gap: inherit; gap: inherit;
+  }
+}

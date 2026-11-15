@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# PM2 for Retail OS CRM — safe to run as root (delegates to retailos-crm user).
+# Examples:
+#   ./pm2 status
+#   ./pm2 logs retailos-crm-backend --lines 50
+#   ./pm2 restart all --update-env
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec "$ROOT/deploy/pm2.sh" "$@"

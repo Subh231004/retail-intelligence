@@ -1,0 +1,39 @@
+# Production Postgres + Redis for Retail OS CRM (used by deploy.sh)
+# Binds to localhost only — PM2 backend connects via 127.0.0.1:5432 and :6379
+services:
+  postgres:
+    image: pgvector/pgvector:pg15
+    container_name: retailos_crm_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-whatsapp_crm}
+      POSTGRES_PASSWORD: ${DB_PASS:?DB_PASS required}
+      POSTGRES_DB: ${DB_NAME:-whatsapp_crm}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - retailos_crm_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-whatsapp_crm} -d ${DB_NAME:-whatsapp_crm}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: retailos_crm_redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - retailos_crm_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  retailos_crm_pgdata:
+  retailos_crm_redisdata:

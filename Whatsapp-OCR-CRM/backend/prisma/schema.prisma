@@ -1,0 +1,765 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  STAFF
+}
+
+enum LearnedMappingSource {
+  FINALIZE
+  MANUAL_EDIT
+  AUTO_CONFIRMED
+}
+
+enum EnquiryStatus {
+  WAITING
+  PROCESSING
+  DRAFT
+  REVIEW
+  FINALIZED
+  SENT
+  IGNORED
+  FAILED
+}
+
+/// Sales pipeline stage for the enquiry Kanban (independent of EnquiryStatus / customer CRM stage).
+enum EnquiryPipelineStage {
+  New
+  Quoted
+  Follow_up
+  Negotiation
+  Won
+  Lost
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+/// How a subscription plan is billed: AUTOPAY (Razorpay recurring) or MANUAL (offline custom plan).
+enum PaymentMode {
+  AUTOPAY
+  MANUAL
+}
+
+enum JobStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+model Tenant {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  isActive  Boolean  @default(true)
+  /// Soft-warn storage quota (Wasabi). Default 5 GiB.
+  storageLimitBytes BigInt @default(5368709120)
+  storageUsedBytes  BigInt @default(0)
+  /// Self-serve signups have no MSG91 credentials until the super admin configures them.
+  whatsappNotConfigured Boolean @default(false)
+  kioskEnabled Boolean @default(false)
+  kioskKey String? @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users            User[]
+  whatsappConfig   TenantWhatsAppConfig?
+  customers        Customer[]
+  conversations    Conversation[]
+  enquiries        Enquiry[]
+  inventory        Inventory[]
+  notifications    Notification[]
+  quotationTemplates QuotationTemplate[]
+  automationRules  AutomationRule[]
+  scheduledJobs    ScheduledJob[]
+  activityLogs     ActivityLog[]
+  sequences        Sequence[]
+  companySetting   CompanySetting?
+  brandLogos       BrandLogo[]
+  galleries        Gallery[]
+  learnedMappings  LearnedMapping[]
+  quotations       Quotation[]
+  whatsappMessages WhatsappMessage[]
+  subscription     TenantSubscription?
+  kioskDevices     KioskDevice[]
+  kioskSessions    KioskSession[]
+  kioskCodes       KioskActivationCode[]
+}
+
+model TenantWhatsAppConfig {
+  id                String   @id @default(cuid())
+  tenantId          String   @unique
+  msg91AuthKey      String
+  msg91WebhookSecret String
+  integratedNumber  String   @unique
+  whatsappNamespace String?
+  templateLanguage  String   @default("en")
+  galleryTemplate   String   @default("image_gallery")
+  quotationTemplate String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id                     String    @id @default(cuid())
+  tenantId               String?
+  name                   String
+  email                  String    @unique
+  passwordHash           String
+  role                   Role      @default(STAFF)
+  isActive               Boolean   @default(true)
+  // Email verification (strict for new signups only; old 3 tenants backfilled true)
+  emailVerified          Boolean   @default(false)
+  emailOtpHash           String?
+  emailOtpExpires        DateTime?
+  emailOtpAttempts       Int       @default(0)
+  // Password reset via OTP (all tenants)
+  passwordOtpHash        String?
+  passwordOtpExpires     DateTime?
+  passwordOtpAttempts    Int       @default(0)
+  // Brute-force protection
+  failedLoginAttempts    Int       @default(0)
+  lockoutUntil           DateTime?
+  lastLoginAt            DateTime?
+  // Token version for revoking old sessions after password reset
+  tokenVersion           Int       @default(0)
+  // Account deletion via OTP (ADMIN self-serve, hard delete)
+  accountDeletionOtpHash     String?
+  accountDeletionOtpExpires  DateTime?
+  accountDeletionOtpAttempts Int      @default(0)
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  tenant             Tenant?             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  enquiries          Enquiry[]
+  activityLogs       ActivityLog[]
+  quotationTemplates QuotationTemplate[]
+
+  @@index([tenantId])
+}
+
+model Customer {
+  id                 String   @id @default(cuid())
+  tenantId           String
+  phone              String
+  name               String?
+  company            String?
+  stage              String   @default("Lead")
+  doNotDisturb       Boolean  @default(false)
+  hiddenFromPipeline Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversations Conversation[]
+  enquiries     Enquiry[]
+  scheduledJobs ScheduledJob[]
+
+  @@unique([tenantId, phone])
+  @@index([tenantId])
+}
+
+model Conversation {
+  id               String   @id @default(cuid())
+  tenantId         String
+  customerId       String
+  waConversationId String
+  status           String   @default("open")
+  lastMessageAt    DateTime @default(now())
+  createdAt        DateTime @default(now())
+
+  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer  Customer          @relation(fields: [customerId], references: [id])
+  messages  WhatsappMessage[]
+  enquiries Enquiry[]
+
+  @@unique([tenantId, waConversationId])
+  @@index([tenantId])
+}
+
+model WhatsappMessage {
+  id              String           @id @default(cuid())
+  tenantId        String
+  conversationId  String
+  direction       MessageDirection
+  type            String
+  content         String?
+  mediaUrl        String?
+  waMessageId     String?
+  /// queued | submitted | sent | delivered | read | failed
+  deliveryStatus  String           @default("queued")
+  msg91RequestId  String?
+  failureReason   String?
+  templateName    String?
+  statusUpdatedAt DateTime?
+  createdAt       DateTime         @default(now())
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversation  Conversation   @relation(fields: [conversationId], references: [id])
+  enquiryImages EnquiryImage[]
+  enquiryParts  EnquiryPart[]
+
+  @@index([tenantId])
+  @@index([direction, createdAt])
+  @@index([deliveryStatus, createdAt])
+  @@index([waMessageId])
+  @@index([msg91RequestId])
+}
+
+model Enquiry {
+  id                  String                @id @default(cuid())
+  tenantId            String
+  conversationId      String
+  customerId          String
+  status              EnquiryStatus         @default(DRAFT)
+  pipelineStage       EnquiryPipelineStage  @default(New)
+  clonedFromEnquiryId String?
+  createdById         String
+  sourceData          String?               @db.Text
+  gstPercent          Float                 @default(18)
+  gstMode             String                @default("exclusive")
+  deliveryCharge      Float                 @default(0)
+  billCustomerName    String?
+  billCustomerPhone   String?
+  billCustomerCompany String?
+  finalizedAt         DateTime?
+  processAt           DateTime?
+  processingError     String?               @db.Text
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+
+  tenant       Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversation Conversation   @relation(fields: [conversationId], references: [id])
+  customer     Customer       @relation(fields: [customerId], references: [id])
+  createdBy    User           @relation(fields: [createdById], references: [id])
+  clonedFrom   Enquiry?       @relation("EnquiryClones", fields: [clonedFromEnquiryId], references: [id], onDelete: SetNull)
+  clones       Enquiry[]      @relation("EnquiryClones")
+  items        EnquiryItem[]
+  images       EnquiryImage[]
+  parts        EnquiryPart[]
+  quotation    Quotation?
+  scheduledJobs ScheduledJob[]
+
+  @@index([tenantId])
+  @@index([tenantId, pipelineStage, updatedAt])
+  @@index([customerId, status, processAt])
+}
+
+enum EnquiryPartType {
+  text
+  image
+  voice
+}
+
+/// Canonical inbound attachment for the unified WhatsApp grouping window (text + images).
+model EnquiryPart {
+  id        String          @id @default(cuid())
+  enquiryId String
+  messageId String          @unique
+  partType       EnquiryPartType
+  content        String?         @db.Text
+  imageUrl       String?
+  audioUrl       String?
+  transcriptLang String?
+  sequence       Int
+  createdAt DateTime        @default(now())
+
+  enquiry Enquiry         @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  message WhatsappMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([enquiryId, sequence])
+}
+
+model EnquiryImage {
+  id         String   @id @default(cuid())
+  enquiryId  String
+  /// Null for cloned / content-copied images (not tied to a WhatsApp message).
+  messageId  String?  @unique
+  imageUrl   String
+  pageNumber Int
+  uploadedAt DateTime @default(now())
+
+  enquiry Enquiry          @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  message WhatsappMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([enquiryId])
+}
+
+model EnquiryItem {
+  id              String   @id @default(cuid())
+  enquiryId       String
+  inventoryId     String?
+  autoInventoryId String?  @map("auto_inventory_id")
+  rawText         String?
+  productName     String
+  qty             Float
+  unit            String?
+  rate            Float?
+  confidence      Float    @default(1.0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  enquiry   Enquiry    @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  inventory Inventory? @relation(fields: [inventoryId], references: [id])
+}
+
+model Inventory {
+  id                String   @id @default(cuid())
+  tenantId          String
+  name              String
+  aliases           String[]
+  searchText        String?  @map("search_text")
+  currentRate       Float?
+  unit              String?
+  category          String?
+  stock             Float    @default(0.0)
+  lowStockThreshold Float    @default(10.0)
+  /// Cumulative stock received (managed when CompanySetting.manageStock is true)
+  totalIn           Float    @default(0.0) @map("total_in")
+  /// Qty reserved by sent enquiries
+  reserved          Float    @default(0.0)
+  /// Cumulative stock dispatched / out
+  totalOut           Float    @default(0.0) @map("total_out")
+  /// Enable stock tracking for this item
+  useStock           Boolean  @default(false)
+  /// Show in customer portal/catalog
+  publiclyAvailable  Boolean  @default(false)
+  updatedAt          DateTime @updatedAt
+  createdAt         DateTime @default(now())
+
+  tenant          Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  items           EnquiryItem[]
+  rateHistory     RateHistory[]
+  unitRates       InventoryUnitRate[]
+  embeddings      ProductEmbedding[]
+  learnedMappings LearnedMapping[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+}
+
+model InventoryUnitRate {
+  id          String    @id @default(cuid())
+  inventoryId String
+  unit        String
+  rate        Float
+  inventory   Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+
+  @@unique([inventoryId, unit])
+}
+
+model ProductEmbedding {
+  id           String    @id @default(cuid())
+  inventoryId  String
+  text         String
+  model        String    @default("text-embedding-004")
+  modelVersion String    @default("1") @map("model_version")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  /// pgvector column written via raw SQL. Must stay in the schema so `db push` does not drop it.
+  embeddingVec Unsupported("vector(768)")? @map("embedding_vec")
+  inventory    Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+
+  @@unique([inventoryId, text])
+  @@index([inventoryId])
+}
+
+model RateHistory {
+  id          String   @id @default(cuid())
+  inventoryId String
+  rate        Float
+  changedBy   String?
+  recordedAt  DateTime @default(now())
+
+  inventory Inventory @relation(fields: [inventoryId], references: [id])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  tenantId  String?
+  scope     String   @default("TENANT")
+  title     String
+  message   String
+  type      String   @default("low_stock")
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([scope])
+}
+
+model Quotation {
+  id         String    @id @default(cuid())
+  tenantId   String
+  enquiryId  String    @unique
+  s3Key      String
+  s3Url      String
+  tallyS3Key String?
+  number     String
+  sentAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  enquiry Enquiry @relation(fields: [enquiryId], references: [id])
+
+  @@unique([tenantId, number])
+  @@index([tenantId])
+}
+
+model QuotationTemplate {
+  id             String   @id @default(cuid())
+  tenantId       String
+  name           String
+  gstPercent     Float    @default(18)
+  gstMode        String   @default("exclusive")
+  deliveryCharge Float    @default(0)
+  items          Json
+  createdById    String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdBy User   @relation(fields: [createdById], references: [id])
+
+  @@index([tenantId])
+  @@index([createdAt])
+}
+
+model AutomationRule {
+  id             String    @id @default(cuid())
+  tenantId       String
+  name           String
+  triggerType    String
+  triggerParams  Json
+  actionType     String
+  actionParams   Json
+  isActive       Boolean   @default(true)
+  lastExecutedAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  scheduledJobs ScheduledJob[]
+
+  @@unique([tenantId, triggerType])
+  @@index([tenantId])
+}
+
+model ScheduledJob {
+  id             String    @id @default(cuid())
+  tenantId       String
+  ruleId         String
+  customerId     String
+  /// Subject enquiry for inquiry_followup (and similar enquiry-scoped jobs).
+  enquiryId      String?
+  scheduledAt    DateTime
+  status         JobStatus @default(PENDING)
+  bullJobId      String?
+  messageId      String?
+  messageContent String?   @db.Text
+  errorMsg       String?
+  metadata       Json?
+  isTest         Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+
+  tenant   Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  rule     AutomationRule @relation(fields: [ruleId], references: [id])
+  customer Customer       @relation(fields: [customerId], references: [id])
+  enquiry  Enquiry?       @relation(fields: [enquiryId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId])
+  @@index([enquiryId, status])
+}
+
+model ActivityLog {
+  id         String   @id @default(cuid())
+  tenantId   String?
+  userId     String
+  action     String
+  entityType String
+  entityId   String
+  createdAt  DateTime @default(now())
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  user   User    @relation(fields: [userId], references: [id])
+
+  @@index([tenantId])
+}
+
+model Sequence {
+  id        String   @id @default(cuid())
+  tenantId  String
+  key       String
+  value     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, key])
+  @@index([tenantId])
+}
+
+model CompanySetting {
+  id             String   @id @default(cuid())
+  tenantId       String   @unique
+  companyName    String?
+  companyAddress String?
+  companyPhone   String?
+  companyGstin   String?
+  bankName       String?
+  accountName    String?
+  accountNumber  String?
+  ifsc           String?
+  branch         String?
+  upiId          String?
+  qrS3Key        String?
+  /// When true, inventory UI shows totalIn / reserved / totalOut and SENT enquiries reserve stock
+  manageStock    Boolean  @default(false)
+  primaryColor           String?  @default("#7F1D1D")
+  secondaryColor         String?  @default("#991B1B")
+  headerStyle            String?  @default("classic")
+  tableStyle             String?  @default("bordered")
+  fontFamily             String?  @default("Helvetica")
+  footerText             String?  @db.Text
+  signatureName          String?
+  signatureDesignation   String?
+  signatureImageS3Key    String?
+  documentNumberFormat   String?  @default("QT-{YYYY}-{MM}-{SEQ5}")
+  pageSize               String?  @default("A4")
+  pageOrientation        String?  @default("portrait")
+  colorPreset            String?  @default("professional")
+  densityMode            String?  @default("comfortable")
+  sidebarDefault         String?  @default("expanded")
+  borderRadius           String?  @default("medium")
+  platformDisplayName    String?
+  showPoweredBy          Boolean  @default(true)
+  language               String?  @default("en")
+  currencyFormat         String?  @default("INR")
+  dateFormat             String?  @default("DD/MM/YYYY")
+  numberFormat           String?  @default("indian")
+  updatedAt              DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+model BrandLogo {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String?
+  s3Key     String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+}
+
+model Gallery {
+  id        String         @id @default(cuid())
+  tenantId  String
+  name      String
+  pdfS3Key  String?
+  sortOrder Int            @default(0)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  images    GalleryImage[]
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+}
+
+model GalleryImage {
+  id        String   @id @default(cuid())
+  galleryId String
+  s3Key     String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  gallery   Gallery  @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+
+  @@index([galleryId])
+}
+
+model LearnedMapping {
+  id            String               @id @default(cuid())
+  tenantId      String
+  lookupKey     String               @map("lookup_key")
+  lookupKind    String               @map("lookup_kind")
+  inventoryId   String               @map("inventory_id")
+  hitCount      Int                  @default(1) @map("hit_count")
+  source        LearnedMappingSource
+  lastEnquiryId String?              @map("last_enquiry_id")
+  createdAt     DateTime             @default(now()) @map("created_at")
+  updatedAt     DateTime             @updatedAt @map("updated_at")
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, lookupKey, lookupKind])
+  @@index([tenantId])
+  @@index([inventoryId])
+  @@index([lookupKey])
+  @@map("LearnedMapping")
+}
+
+/// Idempotency markers for inventory batch approvals (one row per approved
+/// batch item → inventory write). Prevents double-creating inventory on
+/// retried approve calls.
+model InventoryUploadApproval {
+  id          String   @id @default(cuid())
+  batchId     String
+  itemId      String
+  tenantId    String
+  inventoryId String
+  productName String
+  quantity    Float?
+  createdAt   DateTime @default(now())
+
+  @@unique([batchId, itemId, tenantId])
+  @@index([tenantId])
+  @@index([batchId])
+  @@map("InventoryUploadApproval")
+}
+
+enum PlanInterval {
+  MONTHLY
+  YEARLY
+  LIFETIME
+}
+
+enum SubscriptionStatus {
+  PENDING_PAYMENT
+  ACTIVE
+  EXPIRED
+  LIFETIME
+  CANCELLED
+}
+
+/// Platform-wide billing knobs (singleton row id = "default").
+model PlatformBillingConfig {
+  id                String   @id @default("default")
+  salesContactEmail String?
+  salesContactPhone String?
+  salesContactUrl   String?
+  updatedAt         DateTime @updatedAt
+}
+
+/// Subscription catalog managed by super admin; synced to Razorpay for recurring AUTOPAY plans.
+model SubscriptionPlan {
+  id               String       @id @default(cuid())
+  code             String       @unique
+  name             String
+  description      String?
+  interval         PlanInterval
+  paymentMode      PaymentMode  @default(AUTOPAY)
+  amountPaise      Int          @default(0)
+  currency         String       @default("INR")
+  billingCycleDays Int?         @default(30)
+  razorpayPlanId   String?
+  isActive         Boolean      @default(true)
+  isContactSales   Boolean      @default(false)
+  sortOrder        Int          @default(0)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  subscriptions TenantSubscription[]
+}
+
+/// Per-tenant subscription state; access derived from status + dates.
+model TenantSubscription {
+  id                     String             @id @default(cuid())
+  tenantId               String             @unique
+  status                 SubscriptionStatus @default(PENDING_PAYMENT)
+  planId                 String?
+  razorpayCustomerId     String?
+  razorpaySubscriptionId String?
+  currentPeriodStart     DateTime?
+  currentPeriodEnd       DateTime?
+  lifetimeGrantedAt      DateTime?
+  lifetimeGrantedBy      String?
+  cancelledAt            DateTime?
+  lastWebhookAt          DateTime?
+  metadata               Json?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  tenant Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan   SubscriptionPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([razorpaySubscriptionId])
+  @@index([razorpayCustomerId])
+}
+
+model SubscriptionEvent {
+  id              String   @id @default(cuid())
+  tenantId        String?
+  eventType       String
+  razorpayEventId String?  @unique
+  payload         Json
+  createdAt       DateTime @default(now())
+
+  @@index([tenantId])
+  @@index([eventType])
+}
+
+model KioskDevice {
+  id         String   @id @default(cuid())
+  tenantId   String
+  token      String   @unique
+  deviceName String?
+  isActive   Boolean  @default(true)
+  expiresAt  DateTime
+  lastUsedAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  tenant   Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sessions KioskSession[]
+
+  @@index([tenantId])
+  @@index([token])
+}
+
+model KioskActivationCode {
+  id        String   @id @default(cuid())
+  tenantId  String
+  code      String   @unique
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([code])
+}
+
+model KioskSession {
+  id            String   @id @default(cuid())
+  tenantId      String
+  kioskDeviceId String?
+  sessionId     String   @unique
+  startedAt     DateTime @default(now())
+  endedAt       DateTime?
+
+  tenant Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  device KioskDevice? @relation(fields: [kioskDeviceId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+}

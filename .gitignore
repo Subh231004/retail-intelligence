@@ -1,0 +1,50 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build output
+.next/
+**/.next/
+dist/
+**/dist/
+build/
+out/
+coverage/
+
+# Environment / secrets
+.env
+**/.env
+.env.*
+**/.env.*
+!.env.example
+!**/.env.example
+*.pem
+*.key
+credentials.json
+*token.json*
+
+# Logs / runtime artifacts
+logs/
+**/logs/
+*.log
+backend-run-*.txt
+frontend-run-*.txt
+backend-stdout.txt
+backend-stderr.txt
+frontend-stdout.txt
+frontend-stderr.txt
+
+# Test artifacts
+test_reports/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
